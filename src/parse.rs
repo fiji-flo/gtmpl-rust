@@ -491,6 +491,7 @@ impl Parser {
 
     fn pipeline(&mut self, context: &str) -> Result<PipeNode, ParseError> {
         let mut decl = vec![];
+        let mut is_assign = false;
         let mut token = self.next_non_space_must("pipeline")?;
         let pos = token.pos;
         // TODO: test this hard!
@@ -500,6 +501,7 @@ impl Parser {
                 let next = if token_after_var.typ == ItemType::ItemSpace {
                     let next = self.next_non_space_must("variable")?;
                     if next.typ != ItemType::ItemColonEquals
+                        && next.typ != ItemType::ItemAssign
                         && !(next.typ == ItemType::ItemChar && next.val == ",")
                     {
                         self.backup3(token, token_after_var, next);
@@ -510,10 +512,18 @@ impl Parser {
                     token_after_var
                 };
                 if next.typ == ItemType::ItemColonEquals
+                    || next.typ == ItemType::ItemAssign
                     || (next.typ == ItemType::ItemChar && next.val == ",")
                 {
+                    // Assignment (`=`) updates an existing variable rather than
+                    // declaring a new one, and has no multi-target form.
+                    if next.typ == ItemType::ItemAssign {
+                        is_assign = true;
+                    }
                     let variable = VariableNode::new(self.tree_id, token.pos, &token.val);
-                    self.add_var(token.val.clone())?;
+                    if next.typ != ItemType::ItemAssign {
+                        self.add_var(token.val.clone())?;
+                    }
                     decl.push(variable);
                     if next.typ == ItemType::ItemChar && next.val == "," {
                         if context == "range" && decl.len() < 2 {
@@ -530,7 +540,7 @@ impl Parser {
         } else {
             self.backup(token);
         }
-        let mut pipe = PipeNode::new(self.tree_id, pos, decl);
+        let mut pipe = PipeNode::new(self.tree_id, pos, decl, is_assign);
         let mut token = self.next_non_space_must("pipeline")?;
         loop {
             match token.typ {

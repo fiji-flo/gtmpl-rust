@@ -39,6 +39,7 @@ pub enum ItemType {
     ItemCharConstant, // character constant
     ItemComplex,      // complex constant (1+2i); imaginary is just a number
     ItemColonEquals,  // colon-equals (':=') introducing a declaration
+    ItemAssign,       // equals ('=') introducing an assignment
     ItemEOF,
     ItemField,      // alphanumeric identifier starting with '.'
     ItemIdentifier, // alphanumeric identifier not starting with '.'
@@ -428,6 +429,10 @@ impl LexerStateMachine {
                         }
                         _ => self.errorf("expected :="),
                     },
+                    '=' => {
+                        self.emit(ItemType::ItemAssign);
+                        State::LexInsideAction
+                    }
                     '|' => {
                         self.emit(ItemType::ItemPipe);
                         State::LexInsideAction
