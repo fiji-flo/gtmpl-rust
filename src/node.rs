@@ -206,17 +206,19 @@ impl Display for TextNode {
 node!(
     PipeNode {
         decl: Vec<VariableNode>,
+        is_assign: bool,
         cmds: Vec<CommandNode>
     }
 );
 
 impl PipeNode {
-    pub fn new(tr: TreeId, pos: Pos, decl: Vec<VariableNode>) -> PipeNode {
+    pub fn new(tr: TreeId, pos: Pos, decl: Vec<VariableNode>, is_assign: bool) -> PipeNode {
         PipeNode {
             typ: NodeType::Pipe,
             tr,
             pos,
             decl,
+            is_assign,
             cmds: vec![],
         }
     }
@@ -233,12 +235,13 @@ impl Display for PipeNode {
         } else {
             write!(
                 f,
-                "{} := ",
+                "{} {} ",
                 self.decl
                     .iter()
                     .map(|n| n.to_string())
                     .collect::<Vec<String>>()
-                    .join(", ")
+                    .join(", "),
+                if self.is_assign { "=" } else { ":=" }
             )
         };
         decl.and_then(|_| {

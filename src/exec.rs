@@ -101,6 +101,20 @@ impl<'a, 'b, T: Write> State<'a, 'b, T> {
         Err(ExecError::VariableNotFound(key.to_string()))
     }
 
+    // Update an already-declared variable in the scope where it was declared,
+    // searching innermost to outermost so the value survives the current block.
+    fn set_existing_var(&mut self, key: &str, value: Value) -> Result<(), ExecError> {
+        for context in self.vars.iter_mut().rev() {
+            for var in context.iter_mut().rev() {
+                if var.name == key {
+                    var.value = value;
+                    return Ok(());
+                }
+            }
+        }
+        Err(ExecError::VariableNotFound(key.to_string()))
+    }
+
     fn walk_list(&mut self, ctx: &Context, node: &'a ListNode) -> Result<(), ExecError> {
         for n in &node.nodes {
             self.walk(ctx, n)?;
@@ -179,15 +193,19 @@ impl<'a, 'b, T: Write> State<'a, 'b, T> {
         }
         let val = val.ok_or_else(|| ExecError::ErrorEvaluatingPipe(pipe.clone()))?;
         for var in &pipe.decl {
-            self.vars
-                .back_mut()
-                .map(|v| {
-                    v.push_back(Variable {
-                        name: var.ident[0].clone(),
-                        value: val.clone(),
+            if pipe.is_assign {
+                self.set_existing_var(&var.ident[0], val.clone())?;
+            } else {
+                self.vars
+                    .back_mut()
+                    .map(|v| {
+                        v.push_back(Variable {
+                            name: var.ident[0].clone(),
+                            value: val.clone(),
+                        })
                     })
-                })
-                .ok_or(ExecError::EmptyStack)?;
+                    .ok_or(ExecError::EmptyStack)?;
+            }
         }
         Ok(val)
     }
